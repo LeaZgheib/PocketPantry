@@ -23,3 +23,20 @@ jobs:
         with:
           name: PocketPantry-Android
           path: android/app/build/outputs/apk/debug/app-debug.apk
+  capture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Capture the running app at phone size using live barcode lookup
+        run: |
+          python -m http.server 8137 -d www &
+          python scripts/capture.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketPantry-Screens-and-Walkthrough
+          path: docs/
