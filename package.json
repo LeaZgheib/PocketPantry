@@ -1,0 +1,6 @@
+{
+  "name": "pocket-pantry", "version": "1.0.0", "private": true, "type": "module",
+  "scripts": {"dev":"vite www", "build":"vite build www --outDir ../dist --emptyOutDir", "test":"node --test tests/*.test.js"},
+  "dependencies":{"@capacitor/android":"7.4.3","@capacitor/core":"7.4.3","@zxing/browser":"0.1.5","@zxing/library":"0.21.3"},
+  "devDependencies":{"@capacitor/cli":"7.4.3","vite":"6.3.6"}
+}
