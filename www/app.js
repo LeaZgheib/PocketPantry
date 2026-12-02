@@ -23,15 +23,27 @@ function badge(label){return '<span class="badge '+label.toLowerCase()+'">'+labe
 const pretty = iso => new Date(iso+'T12:00:00').toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'});
 const symbol = place => ({Fridge:'❄',Freezer:'❅',Pantry:'▤'}[place] || '▤');
 function list(){
-  const counts={Expired:0,Soon:0,OK:0};
-  for(const item of items) counts[status(daysLeft(item.expiry))]++;
-  const stats='<div class="stats">'+Object.entries(counts).map(([s,n])=>'<span class="'+s.toLowerCase()+'">'+n+' '+s+'</span>').join('')+'</div>';
-  const rows=sorted(items).map(item=>{
-    const days=daysLeft(item.expiry);
-    return '<button class="row" data-id="'+escape(item.id)+'"><span class="tile" aria-hidden="true">'+symbol(item.place)+'</span><span class="rowbody"><b class="itemname">'+escape(item.name)+'</b><small>'+escape(item.place)+'</small></span><span class="right">'+badge(status(days))+'<small>'+relative(days)+'</small></span></button>';
+  const ordered = sorted(items);
+  const counts = {Expired:0, Soon:0, OK:0};
+  for (const item of ordered) counts[status(daysLeft(item.expiry))]++;
+  const percent = items.length ? Math.round(100 * counts.OK / items.length) : null;
+  const summary = '<article class="summary"><div class="gauge" style="--score:'+(percent ?? 0)+'%"><b>'+(percent === null ? '—' : percent+'%')+'</b></div><div><h2>Pantry overview</h2><p>'+counts.OK+' of '+items.length+' items have more than 4 days left.</p></div></article>';
+  const first = ordered[0];
+  const alert = first && status(daysLeft(first.expiry)) !== 'OK'
+    ? '<button class="attention" data-id="'+escape(first.id)+'"><span>'+badge(status(daysLeft(first.expiry)))+' <strong>'+escape(first.name)+'</strong></span><span>'+relative(daysLeft(first.expiry))+' ›</span></button>' : '';
+  const stats = '<div class="stats">'+Object.entries(counts).map(([label,n])=>'<span class="'+label.toLowerCase()+'">'+n+' '+label+'</span>').join('')+'</div>';
+  const rows = ordered.map(item=>{
+    const days = daysLeft(item.expiry);
+    return '<button class="row" data-id="'+escape(item.id)+'"><span class="tile" aria-hidden="true">'+symbol(item.place)+'</span><span class="rowbody"><b class="itemname">'+escape(item.name)+'</b><small>'+escape(item.place)+' · '+escape(pretty(item.expiry))+'</small></span><span class="right">'+badge(status(days))+'<small>'+relative(days)+'</small></span></button>';
   }).join('');
-  app.innerHTML=header('PocketPantry ('+items.length+')',new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),stats,true)+'<section class="section"><div class="toolbar"><div><h2>On the shelf</h2><small>Earliest expiry first</small></div><button id="add" class="primary">＋ Add item</button></div>'+(loadFailed?'<p role="alert">Could not read saved items. Check device storage.</p>':rows || '<div class="empty"><span class="mark" aria-hidden="true">❧</span><h2>Your pantry is empty.</h2><p class="hint">Add your first food to track its expiry.</p></div>')+'</section>';
+  const empty = '<div class="empty"><h2>Your pantry is empty.</h2><p class="hint">Add your first food to track its expiry.</p></div>';
+  const date = new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  app.innerHTML = '<header class="dashboard"><div class="mast"><span class="brandmark" aria-hidden="true">P</span><span>'+escape(date)+'</span></div><h1>PocketPantry ('+items.length+')</h1></header>'
+    + '<section class="section home">'+summary+alert+'<div class="listhead"><h2>Eat first</h2><small>Earliest expiry first</small></div>'+stats
+    + (loadFailed ? '<p role="alert">Could not read saved items. Check device storage.</p>' : rows || empty)
+    + '</section><div class="dock"><button class="barcodeAction" id="barcodeAction">Barcode lookup</button><button id="add" class="primary">＋ Add item</button></div>';
   $('add').onclick=()=>location.hash='add';
+  $('barcodeAction').onclick=()=>location.hash='add/barcode';
   for(const row of app.querySelectorAll('[data-id]'))row.onclick=()=>location.hash='item/'+row.dataset.id;
 }
 function details(item){
@@ -107,9 +119,10 @@ function render(){
   const item=items.find(x=>x.id===id);
   if(page==='add')form();else if(page==='edit'&&item)form(item);else if(page==='item'&&item)details(item);else list();
   window.scrollTo(0,0);
+  if(page==='add' && id==='barcode') $('barcode').focus();
 }
 window.addEventListener('hashchange',render);
 let previousDay=localDate();
-function refreshDay(){const today=localDate();if(today===previousDay)return;previousDay=today;if($('expiry')){if(location.hash==='#add')$('expiry').min=today;}else render();}
+function refreshDay(){const today=localDate();if(today===previousDay)return;previousDay=today;if($('expiry')){if(location.hash.startsWith('#add'))$('expiry').min=today;}else render();}
 setInterval(refreshDay,30000);document.addEventListener('visibilitychange',refreshDay);
 render();
